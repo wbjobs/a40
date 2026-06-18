@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>零密码身份认证网关</title>
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --bg-card: #111827;
+      --bg-card-hover: #1a2236;
+      --border: #1e2a3a;
+      --accent: #06b6d4;
+      --accent-dim: rgba(6, 182, 212, 0.15);
+      --accent-glow: rgba(6, 182, 212, 0.4);
+      --success: #10b981;
+      --success-dim: rgba(16, 185, 129, 0.15);
+      --warning: #f59e0b;
+      --warning-dim: rgba(245, 158, 11, 0.15);
+      --danger: #ef4444;
+      --danger-dim: rgba(239, 68, 68, 0.15);
+      --text: #e2e8f0;
+      --text-dim: #64748b;
+      --text-muted: #475569;
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
+                  radial-gradient(ellipse at 70% 80%, rgba(16, 185, 129, 0.04) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+
+    header { text-align: center; margin-bottom: 48px; }
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--success));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    header p { color: var(--text-dim); font-size: 0.95rem; }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 32px;
+      padding: 12px 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      transition: background 0.3s;
+    }
+    .status-dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .status-text { font-size: 0.85rem; color: var(--text-dim); }
+    .status-user { color: var(--accent); font-weight: 600; }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-card);
+      padding: 4px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+      transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+    .tab-btn.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.1);
+    }
+    .tab-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .panel { display: none; animation: fadeIn 0.3s ease; }
+    .panel.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: rgba(6, 182, 212, 0.2); }
+    .card h3 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card h3 .icon { font-size: 1.2rem; }
+    .card .desc { color: var(--text-dim); font-size: 0.82rem; margin-bottom: 20px; line-height: 1.5; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 10px 14px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-dim);
+    }
+    .form-group select option { background: var(--bg-card); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      width: 100%;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #0891b2);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(6, 182, 212, 0.3); transform: translateY(-1px); }
+    .btn-success {
+      background: linear-gradient(135deg, var(--success), #059669);
+      color: #fff;
+    }
+    .btn-success:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(16, 185, 129, 0.3); transform: translateY(-1px); }
+    .btn-warning {
+      background: linear-gradient(135deg, var(--warning), #d97706);
+      color: #fff;
+    }
+    .btn-warning:hover:not(:disabled) { box-shadow: 0 4px 16px rgba(245, 158, 11, 0.3); transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn-sm { padding: 8px 14px; font-size: 0.82rem; width: auto; }
+
+    .flow-steps { display: flex; flex-direction: column; gap: 16px; }
+    .flow-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 16px;
+      background: rgba(0,0,0,0.2);
+      border-radius: var(--radius-sm);
+      border-left: 3px solid var(--border);
+      transition: border-color 0.3s;
+    }
+    .flow-step.active { border-left-color: var(--accent); }
+    .flow-step.done { border-left-color: var(--success); }
+    .flow-step.error { border-left-color: var(--danger); }
+    .step-num {
+      flex-shrink: 0;
+      width: 28px; height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.05);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-dim);
+    }
+    .flow-step.active .step-num { background: var(--accent-dim); color: var(--accent); }
+    .flow-step.done .step-num { background: var(--success-dim); color: var(--success); }
+    .step-content { flex: 1; }
+    .step-title { font-size: 0.88rem; font-weight: 500; margin-bottom: 4px; }
+    .step-desc { font-size: 0.78rem; color: var(--text-dim); }
+
+    .log-area {
+      margin-top: 16px;
+      padding: 16px;
+      background: rgba(0,0,0,0.4);
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      max-height: 300px;
+      overflow-y: auto;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.78rem;
+      line-height: 1.7;
+    }
+    .log-area::-webkit-scrollbar { width: 4px; }
+    .log-area::-webkit-scrollbar-track { background: transparent; }
+    .log-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-entry { padding: 2px 0; }
+    .log-entry.info { color: var(--accent); }
+    .log-entry.success { color: var(--success); }
+    .log-entry.error { color: var(--danger); }
+    .log-entry.warn { color: var(--warning); }
+    .log-entry .ts { color: var(--text-muted); margin-right: 8px; }
+
+    .token-display {
+      margin-top: 12px;
+      padding: 12px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      word-break: break-all;
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.72rem;
+      color: var(--accent);
+      max-height: 80px;
+      overflow-y: auto;
+    }
+
+    .delegation-preview {
+      margin-top: 16px;
+      padding: 16px;
+      background: rgba(0,0,0,0.2);
+      border: 1px dashed var(--accent);
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+    .delegation-preview.show { display: block; }
+    .delegation-preview h4 { font-size: 0.85rem; color: var(--accent); margin-bottom: 10px; }
+    .delegation-field {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-size: 0.82rem;
+    }
+    .delegation-field .label { color: var(--text-dim); }
+    .delegation-field .value { color: var(--text); font-weight: 500; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    .result-card {
+      margin-top: 16px;
+      padding: 20px;
+      background: var(--success-dim);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+    .result-card.show { display: block; animation: fadeIn 0.3s ease; }
+    .result-card h4 { color: var(--success); margin-bottom: 8px; font-size: 0.9rem; }
+    .result-card pre {
+      font-size: 0.78rem;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 { grid-template-columns: 1fr; }
+      .tabs { flex-wrap: wrap; }
+      .tab-btn { font-size: 0.78rem; padding: 8px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>🔒 零密码身份认证网关</h1>
+      <p>WebAuthn 生物识别 / 硬件密钥 · 权限委托 · 无密码架构</p>
+    </header>
+
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">未登录</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="register">注册</button>
+      <button class="tab-btn" data-tab="auth">登录</button>
+      <button class="tab-btn" data-tab="delegate" id="tabDelegate" disabled>权限委托</button>
+      <button class="tab-btn" data-tab="access" id="tabAccess" disabled>委托访问</button>
+    </div>
+
+    <!-- 注册面板 -->
+    <div class="panel active" id="panel-register">
+      <div class="card">
+        <h3><span class="icon">🛡️</span> WebAuthn 注册</h3>
+        <p class="desc">使用生物识别（指纹/面部）或硬件安全密钥注册账户，无需任何密码。</p>
+        <div class="form-group">
+          <label>用户名</label>
+          <input type="text" id="regUsername" placeholder="输入你的用户名" autocomplete="off">
+        </div>
+        <button class="btn btn-primary" id="btnRegister" onclick="doRegister()">
+          🔑 开始注册（生物识别）
+        </button>
+        <div class="flow-steps" id="regSteps" style="margin-top:20px; display:none;">
+          <div class="flow-step" id="regStep1">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <div class="step-title">请求注册挑战</div>
+              <div class="step-desc">服务器生成随机 challenge</div>
+            </div>
+          </div>
+          <div class="flow-step" id="regStep2">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <div class="step-title">生物识别采集</div>
+              <div class="step-desc">浏览器调用 navigator.credentials.create()</div>
+            </div>
+          </div>
+          <div class="flow-step" id="regStep3">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <div class="step-title">验证并签发 JWT</div>
+              <div class="step-desc">服务器验证签名，签发令牌</div>
+            </div>
+          </div>
+        </div>
+        <div class="log-area" id="regLog" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- 登录面板 -->
+    <div class="panel" id="panel-auth">
+      <div class="card">
+        <h3><span class="icon">🔐</span> WebAuthn 登录</h3>
+        <p class="desc">使用已注册的生物识别或安全密钥进行身份认证，获取访问令牌。</p>
+        <div class="form-group">
+          <label>用户名</label>
+          <input type="text" id="authUsername" placeholder="输入你的用户名" autocomplete="off">
+        </div>
+        <button class="btn btn-success" id="btnAuth" onclick="doAuth()">
+          👆 登录（生物识别）
+        </button>
+        <div class="flow-steps" id="authSteps" style="margin-top:20px; display:none;">
+          <div class="flow-step" id="authStep1">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <div class="step-title">请求认证挑战</div>
+              <div class="step-desc">服务器生成随机 challenge</div>
+            </div>
+          </div>
+          <div class="flow-step" id="authStep2">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <div class="step-title">生物识别签名</div>
+              <div class="step-desc">浏览器调用 navigator.credentials.get()</div>
+            </div>
+          </div>
+          <div class="flow-step" id="authStep3">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <div class="step-title">验证签名并签发 JWT</div>
+              <div class="step-desc">服务器验证签名，签发令牌</div>
+            </div>
+          </div>
+        </div>
+        <div class="log-area" id="authLog" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- 委托面板 -->
+    <div class="panel" id="panel-delegate">
+      <div class="card">
+        <h3><span class="icon">🔄</span> 权限委托</h3>
+        <p class="desc">创建委托凭证，指定其他用户在特定时间段内代替你访问特定 API 资源。凭证以 JWT 形式签发，无需数据库存储。</p>
+        <div class="grid-2">
+          <div class="form-group">
+            <label>委托给（用户 B）</label>
+            <select id="delegateTo">
+              <option value="">选择用户</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>授权资源</label>
+            <select id="delegateResource">
+              <option value="financial-report">financial-report（财务报表）</option>
+              <option value="user-database">user-database（用户数据库）</option>
+              <option value="system-logs">system-logs（系统日志）</option>
+              <option value="api-keys">api-keys（密钥管理）</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>有效时长（小时）</label>
+          <input type="number" id="delegateDuration" value="24" min="1" max="720">
+        </div>
+        <button class="btn btn-warning" id="btnDelegate" onclick="doDelegate()">
+          📋 签发委托凭证
+        </button>
+
+        <div class="delegation-preview" id="delegationPreview">
+          <h4>📋 委托凭证已签发</h4>
+          <div class="delegation-field">
+            <span class="label">委托人</span>
+            <span class="value" id="dpDelegator">-</span>
+          </div>
+          <div class="delegation-field">
+            <span class="label">被委托人</span>
+            <span class="value" id="dpDelegate">-</span>
+          </div>
+          <div class="delegation-field">
+            <span class="label">授权资源</span>
+            <span class="value" id="dpResource">-</span>
+          </div>
+          <div class="delegation-field">
+            <span class="label">过期时间</span>
+            <span class="value" id="dpExpiry">-</span>
+          </div>
+          <div class="delegation-field" style="border:none;">
+            <span class="label">委托凭证 (JWT)</span>
+          </div>
+          <div class="token-display" id="dpToken">-</div>
+          <p style="margin-top:12px; font-size:0.78rem; color:var(--text-dim);">
+            ⚠️ 请将此凭证安全地传递给被委托人。被委托人需在「委托访问」面板中使用此凭证。
+          </p>
+        </div>
+        <div class="log-area" id="delegateLog" style="display:none;"></div>
+      </div>
+    </div>
+
+    <!-- 委托访问面板 -->
+    <div class="panel" id="panel-access">
+      <div class="card">
+        <h3><span class="icon">🔓</span> 委托访问</h3>
+        <p class="desc">作为被委托人，通过 WebAuthn 二次认证 + 委托凭证，代替委托人访问受保护的 API 资源。</p>
+        <div class="form-group">
+          <label>你的用户名（被委托人 B）</label>
+          <input type="text" id="accessUsername" placeholder="输入你的用户名" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label>委托凭证 (JWT)</label>
+          <input type="text" id="accessDelegationToken" placeholder="粘贴委托人签发的委托凭证">
+        </div>
+        <div class="form-group">
+          <label>要访问的资源</label>
+          <select id="accessResource">
+            <option value="financial-report">financial-report</option>
+            <option value="user-database">user-database</option>
+            <option value="system-logs">system-logs</option>
+            <option value="api-keys">api-keys</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" id="btnAccess" onclick="doDelegatedAccess()">
+          🔓 委托认证并访问资源
+        </button>
+
+        <div class="flow-steps" id="accessSteps" style="margin-top:20px; display:none;">
+          <div class="flow-step" id="accessStep1">
+            <div class="step-num">1</div>
+            <div class="step-content">
+              <div class="step-title">WebAuthn 二次认证</div>
+              <div class="step-desc">被委托人 B 通过生物识别进行身份确认</div>
+            </div>
+          </div>
+          <div class="flow-step" id="accessStep2">
+            <div class="step-num">2</div>
+            <div class="step-content">
+              <div class="step-title">验证委托凭证</div>
+              <div class="step-desc">网关验证委托 JWT 签名、有效期及 B 的身份匹配</div>
+            </div>
+          </div>
+          <div class="flow-step" id="accessStep3">
+            <div class="step-num">3</div>
+            <div class="step-content">
+              <div class="step-title">访问受保护资源</div>
+              <div class="step-desc">双重验证通过，返回委托人的资源数据</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="result-card" id="accessResult">
+          <h4>✅ 资源访问成功</h4>
+          <pre id="accessResultData"></pre>
+        </div>
+        <div class="log-area" id="accessLog" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let currentToken = null;
+    let savedDelegationToken = null;
+
+    const API = '';
+
+    function base64URLToBuffer(base64url) {
+      const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = base64.length % 4 === 0 ? '' : '='.repeat(4 - (base64.length % 4));
+      const binary = atob(base64 + pad);
+      const buffer = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) buffer[i] = binary.charCodeAt(i);
+      return buffer.buffer;
+    }
+
+    function bufferToBase64URL(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (const b of bytes) binary += String.fromCharCode(b);
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+    }
+
+    function log(elementId, message, type = 'info') {
+      const el = document.getElementById(elementId);
+      el.style.display = 'block';
+      const ts = new Date().toLocaleTimeString();
+      el.innerHTML += `<div class="log-entry ${type}"><span class="ts">[${ts}]</span>${message}</div>`;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function clearLog(elementId) {
+      const el = document.getElementById(elementId);
+      el.innerHTML = '';
+      el.style.display = 'none';
+    }
+
+    function setStep(stepId, state) {
+      const el = document.getElementById(stepId);
+      el.className = 'flow-step' + (state ? ` ${state}` : '');
+    }
+
+    function updateStatus() {
+      const dot = document.getElementById('statusDot');
+      const text = document.getElementById('statusText');
+      const tabDelegate = document.getElementById('tabDelegate');
+      const tabAccess = document.getElementById('tabAccess');
+
+      if (currentUser && currentToken) {
+        dot.classList.add('online');
+        text.innerHTML = `已登录: <span class="status-user">${currentUser}</span>`;
+        tabDelegate.disabled = false;
+        tabAccess.disabled = false;
+        refreshUserList();
+      } else {
+        dot.classList.remove('online');
+        text.textContent = '未登录';
+        tabDelegate.disabled = true;
+        tabAccess.disabled = true;
+      }
+    }
+
+    async function refreshUserList() {
+      try {
+        const resp = await fetch(`${API}/api/users`);
+        const data = await resp.json();
+        const select = document.getElementById('delegateTo');
+        select.innerHTML = '<option value="">选择用户</option>';
+        data.users.forEach(u => {
+          if (u !== currentUser) {
+            const opt = document.createElement('option');
+            opt.value = u;
+            opt.textContent = u;
+            select.appendChild(opt);
+          }
+        });
+      } catch (e) {}
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    async function doRegister() {
+      const username = document.getElementById('regUsername').value.trim();
+      if (!username) return alert('请输入用户名');
+
+      const btn = document.getElementById('btnRegister');
+      btn.disabled = true;
+      btn.textContent = '⏳ 注册中...';
+
+      const steps = document.getElementById('regSteps');
+      steps.style.display = 'flex';
+      setStep('regStep1', '');
+      setStep('regStep2', '');
+      setStep('regStep3', '');
+      clearLog('regLog');
+
+      try {
+        log('regLog', `开始注册流程: ${username}`);
+        setStep('regStep1', 'active');
+        log('regLog', '向服务器请求注册挑战 (challenge)...');
+
+        const optResp = await fetch(`${API}/api/register/options`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username }),
+        });
+        const options = await optResp.json();
+
+        if (!optResp.ok) {
+          throw new Error(options.error || '获取注册选项失败');
+        }
+
+        options.challenge = base64URLToBuffer(options.challenge);
+        options.user.id = base64URLToBuffer(options.user.id);
+        if (options.excludeCredentials) {
+          options.excludeCredentials.forEach(c => { c.id = base64URLToBuffer(c.id); });
+        }
+
+        setStep('regStep1', 'done');
+        log('regLog', '✅ 挑战已获取', 'success');
+        setStep('regStep2', 'active');
+        log('regLog', '等待生物识别采集...', 'warn');
+
+        const credential = await navigator.credentials.create({ publicKey: options });
+
+        setStep('regStep2', 'done');
+        log('regLog', '✅ 生物识别采集成功', 'success');
+        setStep('regStep3', 'active');
+        log('regLog', '发送凭证到服务器验证...');
+
+        const body = {
+          username,
+          credential: {
+            id: credential.id,
+            rawId: bufferToBase64URL(credential.rawId),
+            type: credential.type,
+            response: {
+              attestationObject: bufferToBase64URL(credential.response.attestationObject),
+              clientDataJSON: bufferToBase64URL(credential.response.clientDataJSON),
+            },
+          },
+        };
+
+        const verifyResp = await fetch(`${API}/api/register/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const verifyData = await verifyResp.json();
+
+        if (!verifyResp.ok || !verifyData.verified) {
+          throw new Error(verifyData.error || '注册验证失败');
+        }
+
+        setStep('regStep3', 'done');
+        log('regLog', '✅ 注册成功！JWT 已签发', 'success');
+        log('regLog', `Token: ${verifyData.token.substring(0, 40)}...`, 'info');
+
+        currentUser = username;
+        currentToken = verifyData.token;
+        updateStatus();
+
+      } catch (err) {
+        log('regLog', `❌ 错误: ${err.message}`, 'error');
+        const currentActive = document.querySelector('#regSteps .flow-step.active');
+        if (currentActive) setStep(currentActive.id, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔑 开始注册（生物识别）';
+      }
+    }
+
+    async function doAuth() {
+      const username = document.getElementById('authUsername').value.trim();
+      if (!username) return alert('请输入用户名');
+
+      const btn = document.getElementById('btnAuth');
+      btn.disabled = true;
+      btn.textContent = '⏳ 认证中...';
+
+      const steps = document.getElementById('authSteps');
+      steps.style.display = 'flex';
+      setStep('authStep1', '');
+      setStep('authStep2', '');
+      setStep('authStep3', '');
+      clearLog('authLog');
+
+      try {
+        log('authLog', `开始认证流程: ${username}`);
+        setStep('authStep1', 'active');
+        log('authLog', '向服务器请求认证挑战...');
+
+        const optResp = await fetch(`${API}/api/auth/options`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username }),
+        });
+        const options = await optResp.json();
+
+        if (!optResp.ok) {
+          throw new Error(options.error || '获取认证选项失败');
+        }
+
+        options.challenge = base64URLToBuffer(options.challenge);
+        if (options.allowCredentials) {
+          options.allowCredentials.forEach(c => { c.id = base64URLToBuffer(c.id); });
+        }
+
+        setStep('authStep1', 'done');
+        log('authLog', '✅ 挑战已获取', 'success');
+        setStep('authStep2', 'active');
+        log('authLog', '等待生物识别签名...', 'warn');
+
+        const credential = await navigator.credentials.get({ publicKey: options });
+
+        setStep('authStep2', 'done');
+        log('authLog', '✅ 签名采集成功', 'success');
+        setStep('authStep3', 'active');
+        log('authLog', '发送签名到服务器验证...');
+
+        const body = {
+          username,
+          credential: {
+            id: credential.id,
+            rawId: bufferToBase64URL(credential.rawId),
+            type: credential.type,
+            response: {
+              authenticatorData: bufferToBase64URL(credential.response.authenticatorData),
+              clientDataJSON: bufferToBase64URL(credential.response.clientDataJSON),
+              signature: bufferToBase64URL(credential.response.signature),
+              userHandle: credential.response.userHandle
+                ? bufferToBase64URL(credential.response.userHandle)
+                : null,
+            },
+          },
+        };
+
+        const verifyResp = await fetch(`${API}/api/auth/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const verifyData = await verifyResp.json();
+
+        if (!verifyResp.ok || !verifyData.verified) {
+          throw new Error(verifyData.error || '认证失败');
+        }
+
+        setStep('authStep3', 'done');
+        log('authLog', '✅ 认证成功！JWT 已签发', 'success');
+
+        currentUser = username;
+        currentToken = verifyData.token;
+        updateStatus();
+
+      } catch (err) {
+        log('authLog', `❌ 错误: ${err.message}`, 'error');
+        const currentActive = document.querySelector('#authSteps .flow-step.active');
+        if (currentActive) setStep(currentActive.id, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '👆 登录（生物识别）';
+      }
+    }
+
+    async function doDelegate() {
+      const delegateTo = document.getElementById('delegateTo').value;
+      const resource = document.getElementById('delegateResource').value;
+      const durationHours = parseInt(document.getElementById('delegateDuration').value);
+
+      if (!delegateTo) return alert('请选择被委托人');
+      if (!durationHours || durationHours < 1) return alert('有效时长至少1小时');
+
+      const btn = document.getElementById('btnDelegate');
+      btn.disabled = true;
+      clearLog('delegateLog');
+
+      try {
+        log('delegateLog', `签发委托凭证: ${currentUser} → ${delegateTo}, 资源: ${resource}, 时长: ${durationHours}h`);
+
+        const resp = await fetch(`${API}/api/delegate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${currentToken}`,
+          },
+          body: JSON.stringify({ delegateTo, resource, durationHours }),
+        });
+        const data = await resp.json();
+
+        if (!resp.ok) throw new Error(data.error || '签发失败');
+
+        log('delegateLog', '✅ 委托凭证签发成功', 'success');
+        log('delegateLog', `凭证 ID (jti): ${data.jti || '(embedded in JWT)'}`, 'info');
+        log('delegateLog', `过期时间: ${data.expiresAtISO}`, 'info');
+
+        savedDelegationToken = data.delegationToken;
+
+        const preview = document.getElementById('delegationPreview');
+        preview.classList.add('show');
+        document.getElementById('dpDelegator').textContent = data.delegator;
+        document.getElementById('dpDelegate').textContent = data.delegate;
+        document.getElementById('dpResource').textContent = data.resource;
+        document.getElementById('dpExpiry').textContent = data.expiresAtISO;
+        document.getElementById('dpToken').textContent = data.delegationToken;
+
+      } catch (err) {
+        log('delegateLog', `❌ 错误: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function doDelegatedAccess() {
+      const username = document.getElementById('accessUsername').value.trim();
+      const delegationToken = document.getElementById('accessDelegationToken').value.trim() || savedDelegationToken;
+      const resource = document.getElementById('accessResource').value;
+
+      if (!username) return alert('请输入你的用户名');
+      if (!delegationToken) return alert('请提供委托凭证');
+
+      const btn = document.getElementById('btnAccess');
+      btn.disabled = true;
+      btn.textContent = '⏳ 认证中...';
+
+      const steps = document.getElementById('accessSteps');
+      steps.style.display = 'flex';
+      setStep('accessStep1', '');
+      setStep('accessStep2', '');
+      setStep('accessStep3', '');
+      clearLog('accessLog');
+      document.getElementById('accessResult').classList.remove('show');
+
+      try {
+        log('accessLog', `开始委托访问流程: ${username} 请求访问 ${resource}`);
+        setStep('accessStep1', 'active');
+        log('accessLog', '请求认证挑战（WebAuthn 二次认证）...');
+
+        const optResp = await fetch(`${API}/api/auth/options`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username }),
+        });
+        const options = await optResp.json();
+
+        if (!optResp.ok) throw new Error(options.error || '获取认证选项失败');
+
+        options.challenge = base64URLToBuffer(options.challenge);
+        if (options.allowCredentials) {
+          options.allowCredentials.forEach(c => { c.id = base64URLToBuffer(c.id); });
+        }
+
+        log('accessLog', '等待生物识别签名...', 'warn');
+        const credential = await navigator.credentials.get({ publicKey: options });
+
+        log('accessLog', '✅ 生物识别签名成功', 'success');
+        log('accessLog', '验证签名...');
+
+        const authBody = {
+          username,
+          credential: {
+            id: credential.id,
+            rawId: bufferToBase64URL(credential.rawId),
+            type: credential.type,
+            response: {
+              authenticatorData: bufferToBase64URL(credential.response.authenticatorData),
+              clientDataJSON: bufferToBase64URL(credential.response.clientDataJSON),
+              signature: bufferToBase64URL(credential.response.signature),
+              userHandle: credential.response.userHandle
+                ? bufferToBase64URL(credential.response.userHandle)
+                : null,
+            },
+          },
+        };
+
+        const authResp = await fetch(`${API}/api/auth/delegate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(authBody),
+        });
+        const authData = await authResp.json();
+
+        if (!authResp.ok || !authData.verified) {
+          throw new Error(authData.error || 'WebAuthn 二次认证失败');
+        }
+
+        setStep('accessStep1', 'done');
+        log('accessLog', '✅ WebAuthn 二次认证通过', 'success');
+        setStep('accessStep2', 'active');
+        log('accessLog', '携带委托凭证访问受保护资源...');
+
+        const resourceResp = await fetch(`${API}/api/resource/${resource}`, {
+          headers: {
+            'Authorization': `Bearer ${authData.token}`,
+            'X-Delegation-Token': delegationToken,
+          },
+        });
+        const resourceData = await resourceResp.json();
+
+        if (!resourceResp.ok) {
+          throw new Error(resourceData.error || '资源访问失败');
+        }
+
+        setStep('accessStep2', 'done');
+        log('accessLog', '✅ 委托凭证验证通过', 'success');
+        setStep('accessStep3', 'done');
+        log('accessLog', `✅ 成功以委托方式访问 ${resource}`, 'success');
+
+        const resultCard = document.getElementById('accessResult');
+        resultCard.classList.add('show');
+        document.getElementById('accessResultData').textContent = JSON.stringify(resourceData, null, 2);
+
+      } catch (err) {
+        log('accessLog', `❌ 错误: ${err.message}`, 'error');
+        const currentActive = document.querySelector('#accessSteps .flow-step.active');
+        if (currentActive) setStep(currentActive.id, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔓 委托认证并访问资源';
+      }
+    }
+
+    updateStatus();
+  </script>
+</body>
+</html>
