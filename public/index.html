@@ -313,6 +313,170 @@
       .tabs { flex-wrap: wrap; }
       .tab-btn { font-size: 0.78rem; padding: 8px 10px; }
     }
+
+    .abac-section {
+      margin-top: 8px;
+      padding: 18px;
+      background: rgba(6, 182, 212, 0.05);
+      border: 1px solid rgba(6, 182, 212, 0.15);
+      border-radius: var(--radius-sm);
+    }
+    .abac-section .section-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .abac-toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .abac-toggle-row label {
+      font-size: 0.82rem;
+      color: var(--text-dim);
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+    }
+    .switch input { display: none; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--border);
+      border-radius: 22px;
+      transition: 0.2s;
+    }
+    .slider:before {
+      position: absolute;
+      content: '';
+      height: 16px; width: 16px;
+      left: 3px; bottom: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .slider { background: var(--accent); }
+    input:checked + .slider:before { transform: translateX(18px); }
+
+    .abac-conditions { display: none; margin-top: 14px; }
+    .abac-conditions.show { display: block; }
+    .abac-condition-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: flex-start;
+    }
+    .abac-condition-row select, .abac-condition-row input {
+      width: auto;
+      flex: 1;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+    }
+    .abac-condition-row .btn-remove {
+      flex: 0 0 auto;
+      width: 32px;
+      padding: 8px 0;
+      font-size: 0.85rem;
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .abac-condition-row .btn-remove:hover { background: rgba(239, 68, 68, 0.3); }
+
+    .abac-json-editor {
+      margin-top: 12px;
+      padding: 12px;
+      background: rgba(0,0,0,0.3);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .abac-json-editor textarea {
+      width: 100%;
+      min-height: 120px;
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      font-family: 'Cascadia Code', 'Fira Code', monospace;
+      font-size: 0.78rem;
+      resize: vertical;
+      outline: none;
+    }
+    .abac-json-editor .json-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+    .abac-toggle-tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+    .abac-toggle-tabs button {
+      flex: 1;
+      padding: 6px 10px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: var(--radius-sm);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .abac-toggle-tabs button.active {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .abac-presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .abac-preset-btn {
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+      color: var(--success);
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .abac-preset-btn:hover { background: rgba(16, 185, 129, 0.2); }
+
+    .abac-validation {
+      margin-top: 10px;
+      padding: 8px 10px;
+      font-size: 0.75rem;
+      border-radius: var(--radius-sm);
+      display: none;
+    }
+    .abac-validation.show { display: block; }
+    .abac-validation.ok {
+      background: var(--success-dim);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .abac-validation.err {
+      background: var(--danger-dim);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
   </style>
 </head>
 <body>
@@ -415,8 +579,8 @@
     <!-- 委托面板 -->
     <div class="panel" id="panel-delegate">
       <div class="card">
-        <h3><span class="icon">🔄</span> 权限委托</h3>
-        <p class="desc">创建委托凭证，指定其他用户在特定时间段内代替你访问特定 API 资源。凭证以 JWT 形式签发，无需数据库存储。</p>
+        <h3><span class="icon">🔄</span> 权限委托 <span style="font-size:0.75rem;font-weight:400;color:var(--text-dim);">(支持 ABAC 基于属性的访问控制)</span></h3>
+        <p class="desc">创建委托凭证，指定其他用户在特定时间段内代替你访问特定 API 资源。可附加 ABAC 环境条件，把委托绑定到地理位置、时间段等动态上下文。</p>
         <div class="grid-2">
           <div class="form-group">
             <label>委托给（用户 B）</label>
@@ -438,6 +602,46 @@
           <label>有效时长（小时）</label>
           <input type="number" id="delegateDuration" value="24" min="1" max="720">
         </div>
+
+        <div class="abac-section">
+          <div class="abac-toggle-row">
+            <span class="section-title" style="margin:0;">🧩 启用 ABAC 环境条件</span>
+            <label class="switch">
+              <input type="checkbox" id="abacEnabled" onchange="toggleABAC(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="abac-conditions" id="abacConditions">
+            <div class="abac-toggle-tabs">
+              <button type="button" class="active" onclick="setABACMode('guided', this)">🎯 引导模式</button>
+              <button type="button" onclick="setABACMode('json', this)">📝 JSON 模式</button>
+            </div>
+
+            <div id="abacGuided">
+              <div class="abac-presets" id="abacPresets">
+                <button type="button" class="abac-preset-btn" onclick="applyPreset('beijing-working-hours')">📍 北京办公时间 (09:00-18:00, CN-BJ)</button>
+                <button type="button" class="abac-preset-btn" onclick="applyPreset('china-only')">🇨🇳 仅限中国地区</button>
+                <button type="button" class="abac-preset-btn" onclick="applyPreset('low-risk-desktop')">💻 低风险桌面端</button>
+                <button type="button" class="abac-preset-btn" onclick="applyPreset('weekday-business')">📅 工作日办公时间</button>
+                <button type="button" class="abac-preset-btn" onclick="applyPreset('vpn-only')">🔐 仅限内网 VPN</button>
+              </div>
+              <div id="abacRowContainer"></div>
+              <button type="button" class="btn btn-outline btn-sm" onclick="addABACRow()">➕ 添加条件</button>
+            </div>
+
+            <div id="abacJson" style="display:none;">
+              <div class="abac-json-editor">
+                <textarea id="abacJsonText" placeholder='{"geolocation": "CN-BJ", "time": "09:00-18:00"}' oninput="onABACJsonChange()"></textarea>
+                <div class="json-hint">支持: geolocation, country, city, time (HH:MM-HH:MM), weekday, client_ip, browser, is_mobile, risk_level, 以及 $and/$or/$not/$in/$cidr/$gte 等操作符</div>
+              </div>
+            </div>
+
+            <div class="abac-validation" id="abacValidation"></div>
+          </div>
+        </div>
+
+        <div style="height:16px;"></div>
         <button class="btn btn-warning" id="btnDelegate" onclick="doDelegate()">
           📋 签发委托凭证
         </button>
@@ -459,6 +663,10 @@
           <div class="delegation-field">
             <span class="label">过期时间</span>
             <span class="value" id="dpExpiry">-</span>
+          </div>
+          <div class="delegation-field" id="dpABACRow" style="display:none;">
+            <span class="label">ABAC 条件</span>
+            <span class="value" id="dpABAC" style="max-width:60%;text-align:right;word-break:break-all;font-family:monospace;font-size:0.72rem;">-</span>
           </div>
           <div class="delegation-field" style="border:none;">
             <span class="label">委托凭证 (JWT)</span>
@@ -619,6 +827,271 @@
         document.getElementById(`panel-${btn.dataset.tab}`).classList.add('active');
       });
     });
+
+    const ABAC_ATTRIBUTES = [
+      { key: 'geolocation', label: '地理区域 (ISO-3166-2)', type: 'string',
+        example: 'CN-BJ, CN-SH, US-CA, JP-13' },
+      { key: 'country', label: '国家 (ISO-3166-1)', type: 'string',
+        example: 'CN, US, JP, DE, GB' },
+      { key: 'city', label: '城市', type: 'string',
+        example: 'Beijing, Shanghai, Tokyo, Berlin' },
+      { key: 'time', label: '时间段 (HH:MM-HH:MM)', type: 'timeRange',
+        example: '09:00-18:00' },
+      { key: 'hour24', label: '小时 (0-23)', type: 'number',
+        example: '14' },
+      { key: 'weekday', label: '工作日 (true/false)', type: 'boolean',
+        example: 'true' },
+      { key: 'dayOfWeek', label: '星期', type: 'select',
+        options: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] },
+      { key: 'client_ip', label: '客户端 IP', type: 'string',
+        example: '10.0.0.0/8 (CIDR) 或 127.0.0.1' },
+      { key: 'browser', label: '浏览器', type: 'select',
+        options: ['Chrome', 'Firefox', 'Safari', 'Edge'] },
+      { key: 'is_mobile', label: '移动设备', type: 'boolean' },
+      { key: 'is_bot', label: '机器人流量', type: 'boolean' },
+      { key: 'risk_level', label: '风险等级 (1-10)', type: 'number',
+        example: '3' },
+    ];
+
+    const ABAC_OPERATORS = [
+      { key: '$eq', label: '等于 (=)', applies: ['string', 'number', 'boolean', 'select', 'timeRange'] },
+      { key: '$ne', label: '不等于 (≠)', applies: ['string', 'number', 'boolean', 'select'] },
+      { key: '$in', label: '在列表中 (in)', applies: ['string', 'select'] },
+      { key: '$nin', label: '不在列表中 (not in)', applies: ['string', 'select'] },
+      { key: '$gt', label: '大于 (>)', applies: ['number'] },
+      { key: '$gte', label: '大于等于 (≥)', applies: ['number'] },
+      { key: '$lt', label: '小于 (<)', applies: ['number'] },
+      { key: '$lte', label: '小于等于 (≤)', applies: ['number'] },
+      { key: '$cidr', label: 'CIDR 网段包含', applies: ['string'] },
+      { key: '$regex', label: '正则匹配', applies: ['string'] },
+    ];
+
+    const ABAC_PRESETS = {
+      'beijing-working-hours': {
+        geolocation: 'CN-BJ',
+        time: '09:00-18:00',
+      },
+      'china-only': {
+        country: 'CN',
+      },
+      'low-risk-desktop': {
+        risk_level: { '$lte': 3 },
+        is_mobile: false,
+      },
+      'weekday-business': {
+        weekday: true,
+        time: '09:00-18:00',
+      },
+      'vpn-only': {
+        client_ip: { '$cidr': '172.16.0.0/12' },
+      },
+    };
+
+    let abacMode = 'guided';
+
+    function toggleABAC(enabled) {
+      const el = document.getElementById('abacConditions');
+      if (enabled) {
+        el.classList.add('show');
+        if (document.getElementById('abacRowContainer').children.length === 0) {
+          addABACRow();
+        }
+      } else {
+        el.classList.remove('show');
+      }
+      validateABAC();
+    }
+
+    function setABACMode(mode, btn) {
+      abacMode = mode;
+      document.querySelectorAll('.abac-toggle-tabs button').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('abacGuided').style.display = mode === 'guided' ? 'block' : 'none';
+      document.getElementById('abacJson').style.display = mode === 'json' ? 'block' : 'none';
+      if (mode === 'json' && !document.getElementById('abacJsonText').value.trim()) {
+        syncGuidedToJson();
+      }
+      validateABAC();
+    }
+
+    function addABACRow(attr, op, val) {
+      const container = document.getElementById('abacRowContainer');
+      const row = document.createElement('div');
+      row.className = 'abac-condition-row';
+
+      const attrSelect = document.createElement('select');
+      attrSelect.onchange = () => { syncGuidedToJson(); validateABAC(); };
+      attrSelect.innerHTML = ABAC_ATTRIBUTES.map(a =>
+        `<option value="${a.key}" ${attr === a.key ? 'selected' : ''}>${a.label} (${a.key})</option>`
+      ).join('');
+
+      const opSelect = document.createElement('select');
+      opSelect.onchange = () => { syncGuidedToJson(); validateABAC(); };
+      opSelect.innerHTML = ABAC_OPERATORS.map(o =>
+        `<option value="${o.key}" ${op === o.key ? 'selected' : ''}>${o.label}</option>`
+      ).join('');
+
+      const valInput = document.createElement('input');
+      valInput.type = 'text';
+      valInput.placeholder = '值 (多个用逗号分隔)';
+      valInput.value = val || '';
+      valInput.oninput = () => { syncGuidedToJson(); validateABAC(); };
+
+      const removeBtn = document.createElement('button');
+      removeBtn.className = 'btn-remove';
+      removeBtn.type = 'button';
+      removeBtn.textContent = '✕';
+      removeBtn.onclick = () => {
+        row.remove();
+        syncGuidedToJson();
+        validateABAC();
+      };
+
+      row.appendChild(attrSelect);
+      row.appendChild(opSelect);
+      row.appendChild(valInput);
+      row.appendChild(removeBtn);
+      container.appendChild(row);
+    }
+
+    function guidedRowsToConditions() {
+      const rows = document.querySelectorAll('#abacRowContainer .abac-condition-row');
+      const conditions = {};
+      for (const row of rows) {
+        const selects = row.querySelectorAll('select');
+        const input = row.querySelector('input');
+        if (selects.length < 2) continue;
+        const attr = selects[0].value;
+        const op = selects[1].value;
+        const rawVal = input.value.trim();
+        if (!rawVal && op !== '$in' && op !== '$nin') continue;
+
+        const attrDef = ABAC_ATTRIBUTES.find(a => a.key === attr);
+        let finalVal;
+
+        if (op === '$eq') {
+          finalVal = parseValue(rawVal, attrDef);
+          conditions[attr] = finalVal;
+        } else if (op === '$in' || op === '$nin') {
+          const items = rawVal.split(',').map(s => s.trim()).filter(Boolean);
+          const parsedItems = items.map(i => parseValue(i, attrDef));
+          conditions[attr] = { [op]: parsedItems };
+        } else {
+          finalVal = parseValue(rawVal, attrDef);
+          conditions[attr] = { [op]: finalVal };
+        }
+      }
+      return conditions;
+    }
+
+    function parseValue(raw, attrDef) {
+      if (!attrDef) return raw;
+      if (attrDef.type === 'number') {
+        const n = Number(raw);
+        return isNaN(n) ? raw : n;
+      }
+      if (attrDef.type === 'boolean') {
+        if (raw === 'true' || raw === '1' || raw.toLowerCase() === 'yes') return true;
+        if (raw === 'false' || raw === '0' || raw.toLowerCase() === 'no') return false;
+        return raw;
+      }
+      if (attrDef.type === 'timeRange') return raw;
+      return raw;
+    }
+
+    function syncGuidedToJson() {
+      if (abacMode !== 'guided') return;
+      const cond = guidedRowsToConditions();
+      document.getElementById('abacJsonText').value = Object.keys(cond).length > 0
+        ? JSON.stringify(cond, null, 2)
+        : '';
+    }
+
+    function onABACJsonChange() {
+      validateABAC();
+    }
+
+    function applyPreset(name) {
+      document.getElementById('abacEnabled').checked = true;
+      toggleABAC(true);
+      const preset = ABAC_PRESETS[name];
+      if (!preset) return;
+
+      const container = document.getElementById('abacRowContainer');
+      container.innerHTML = '';
+
+      for (const [attr, value] of Object.entries(preset)) {
+        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+          for (const [op, v] of Object.entries(value)) {
+            const displayVal = Array.isArray(v) ? v.join(', ') : String(v);
+            addABACRow(attr, op, displayVal);
+          }
+        } else {
+          const displayVal = Array.isArray(value) ? value.join(', ') : String(value);
+          addABACRow(attr, '$eq', displayVal);
+        }
+      }
+      syncGuidedToJson();
+      validateABAC();
+    }
+
+    function getCurrentConditions() {
+      const enabled = document.getElementById('abacEnabled').checked;
+      if (!enabled) return null;
+
+      let conditions;
+      if (abacMode === 'json') {
+        const raw = document.getElementById('abacJsonText').value.trim();
+        if (!raw) return null;
+        try {
+          conditions = JSON.parse(raw);
+        } catch (e) {
+          return { _error: 'JSON 语法错误: ' + e.message };
+        }
+      } else {
+        conditions = guidedRowsToConditions();
+        if (Object.keys(conditions).length === 0) return null;
+      }
+      return conditions;
+    }
+
+    async function validateABAC() {
+      const v = document.getElementById('abacValidation');
+      const conditions = getCurrentConditions();
+
+      if (conditions === null) {
+        v.className = 'abac-validation';
+        v.classList.remove('show');
+        return true;
+      }
+      if (conditions._error) {
+        v.className = 'abac-validation err show';
+        v.textContent = '❌ ' + conditions._error;
+        return false;
+      }
+
+      try {
+        const resp = await fetch(`${API}/api/abac/validate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ conditions }),
+        });
+        const data = await resp.json();
+        if (data.valid) {
+          v.className = 'abac-validation ok show';
+          v.textContent = '✅ ABAC 条件有效，已通过服务端语法校验';
+          return true;
+        } else {
+          v.className = 'abac-validation err show';
+          v.textContent = '❌ ' + data.errors.join('; ');
+          return false;
+        }
+      } catch (e) {
+        v.className = 'abac-validation ok show';
+        v.textContent = '⚠️ 无法连接服务端校验，将在提交时验证';
+        return true;
+      }
+    }
 
     async function doRegister() {
       const username = document.getElementById('regUsername').value.trim();
@@ -812,12 +1285,21 @@
       if (!delegateTo) return alert('请选择被委托人');
       if (!durationHours || durationHours < 1) return alert('有效时长至少1小时');
 
+      const conditions = getCurrentConditions();
+      if (conditions && conditions._error) {
+        return alert('ABAC 条件错误: ' + conditions._error);
+      }
+
       const btn = document.getElementById('btnDelegate');
       btn.disabled = true;
       clearLog('delegateLog');
 
       try {
-        log('delegateLog', `签发委托凭证: ${currentUser} → ${delegateTo}, 资源: ${resource}, 时长: ${durationHours}h`);
+        const condDesc = conditions ? `, ABAC条件: ${JSON.stringify(conditions)}` : '';
+        log('delegateLog', `签发委托凭证: ${currentUser} → ${delegateTo}, 资源: ${resource}, 时长: ${durationHours}h${condDesc}`);
+
+        const body = { delegateTo, resource, durationHours };
+        if (conditions) body.conditions = conditions;
 
         const resp = await fetch(`${API}/api/delegate`, {
           method: 'POST',
@@ -825,15 +1307,20 @@
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${currentToken}`,
           },
-          body: JSON.stringify({ delegateTo, resource, durationHours }),
+          body: JSON.stringify(body),
         });
         const data = await resp.json();
 
-        if (!resp.ok) throw new Error(data.error || '签发失败');
+        if (!resp.ok) {
+          const errMsg = data.error + (data.validationErrors ? ' — ' + data.validationErrors.join('; ') : '');
+          throw new Error(errMsg);
+        }
 
         log('delegateLog', '✅ 委托凭证签发成功', 'success');
-        log('delegateLog', `凭证 ID (jti): ${data.jti || '(embedded in JWT)'}`, 'info');
         log('delegateLog', `过期时间: ${data.expiresAtISO}`, 'info');
+        if (data.abac && data.abac.enabled) {
+          log('delegateLog', `🧩 ABAC 条件已嵌入 JWT`, 'info');
+        }
 
         savedDelegationToken = data.delegationToken;
 
@@ -844,6 +1331,14 @@
         document.getElementById('dpResource').textContent = data.resource;
         document.getElementById('dpExpiry').textContent = data.expiresAtISO;
         document.getElementById('dpToken').textContent = data.delegationToken;
+
+        const dpABACRow = document.getElementById('dpABACRow');
+        if (data.abac && data.abac.enabled && data.abac.conditions) {
+          dpABACRow.style.display = 'flex';
+          document.getElementById('dpABAC').textContent = JSON.stringify(data.abac.conditions);
+        } else {
+          dpABACRow.style.display = 'none';
+        }
 
       } catch (err) {
         log('delegateLog', `❌ 错误: ${err.message}`, 'error');

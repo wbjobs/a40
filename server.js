@@ -11,6 +11,8 @@ const crypto = require('crypto');
 const path = require('path');
 const { HighAvailabilityDataStore } = require('./data-store');
 const { logicalClock, CLOCK_SKEW_TOLERANCE_SECONDS } = require('./logical-clock');
+const { ContextService } = require('./context-service');
+const { ABACEngine } = require('./abac-engine');
 
 const app = express();
 const PORT = 3000;
@@ -21,6 +23,8 @@ const RP_NAME = 'Zero-Pass Auth Gateway';
 const ORIGIN = `http://localhost:${PORT}`;
 
 const store = new HighAvailabilityDataStore();
+const contextService = new ContextService();
+const abac = new ABACEngine();
 const challenges = new Map();
 
 app.use(express.json());
@@ -277,7 +281,7 @@ app.post('/api/auth/verify', async (req, res) => {
 });
 
 app.post('/api/delegate', authMiddleware, async (req, res) => {
-  const { delegateTo, resource, durationHours } = req.body;
+  const { delegateTo, resource, durationHours, conditions } = req.body;
   if (!delegateTo || !resource || !durationHours) {
     return res.status(400).json({ error: 'delegateTo, resource, and durationHours are required' });
   }
@@ -292,23 +296,35 @@ app.post('/api/delegate', authMiddleware, async (req, res) => {
     return res.status(400).json({ error: 'Cannot delegate to yourself' });
   }
 
+  let validatedConditions = null;
+  if (conditions !== undefined && conditions !== null) {
+    if (typeof conditions !== 'object' || Array.isArray(conditions)) {
+      return res.status(400).json({ error: 'conditions must be a JSON object' });
+    }
+    const validation = abac.validateCondition(conditions);
+    if (!validation.valid) {
+      return res.status(400).json({ error: 'Invalid ABAC conditions', validationErrors: validation.errors });
+    }
+    validatedConditions = conditions;
+  }
+
   const now = logicalClock.nowSeconds();
   const expiresAt = now + durationHours * 3600;
 
-  const delegationToken = jwt.sign(
-    {
-      type: 'delegation',
-      delegator,
-      delegate: delegateTo,
-      resource,
-      iat: now,
-      exp: expiresAt,
-      iss: JWT_ISSUER,
-      jti: crypto.randomUUID(),
-      clock_tolerance: CLOCK_SKEW_TOLERANCE_SECONDS,
-    },
-    JWT_SECRET
-  );
+  const jwtPayload = {
+    type: 'delegation',
+    delegator,
+    delegate: delegateTo,
+    resource,
+    iat: now,
+    exp: expiresAt,
+    iss: JWT_ISSUER,
+    jti: crypto.randomUUID(),
+    clock_tolerance: CLOCK_SKEW_TOLERANCE_SECONDS,
+  };
+  if (validatedConditions) jwtPayload.abac_conditions = validatedConditions;
+
+  const delegationToken = jwt.sign(jwtPayload, JWT_SECRET);
 
   res.json({
     delegationToken,
@@ -320,6 +336,11 @@ app.post('/api/delegate', authMiddleware, async (req, res) => {
     expiresAtISO: new Date(expiresAt * 1000).toISOString(),
     issuedAtISO: new Date(now * 1000).toISOString(),
     clockToleranceSec: CLOCK_SKEW_TOLERANCE_SECONDS,
+    abac: {
+      enabled: !!validatedConditions,
+      conditions: validatedConditions || null,
+      supportedAttributes: contextService.getSupportedAttributes(),
+    },
   });
 });
 
@@ -335,7 +356,7 @@ app.post('/api/auth/delegate', async (req, res) => {
   }
 });
 
-app.get('/api/resource/:resourceName', (req, res) => {
+app.get('/api/resource/:resourceName', async (req, res) => {
   const authHeader = req.headers.authorization;
   const delegationHeader = req.headers['x-delegation-token'];
 
@@ -371,6 +392,56 @@ app.get('/api/resource/:resourceName', (req, res) => {
         });
       }
 
+      if (delegation.abac_conditions) {
+        const requestCtx = await contextService.getRequestContext(req);
+        const abacResult = abac.evaluate(delegation.abac_conditions, requestCtx);
+
+        if (!abacResult.pass) {
+          return res.status(403).json({
+            error: 'ABAC policy denied the request — context does not satisfy delegation conditions',
+            abac: {
+              pass: false,
+              conditions: delegation.abac_conditions,
+              context: {
+                geolocation: requestCtx.geolocation,
+                time: requestCtx.time,
+                client: { ip: requestCtx.client.ip, browser: requestCtx.device.browser, isMobile: requestCtx.device.isMobile },
+                risk: requestCtx.risk,
+              },
+              trace: abacResult.trace,
+              elapsedMicros: abacResult.elapsedMicros,
+            },
+          });
+        }
+
+        return res.json({
+          resource: resourceName,
+          data: `[DELEGATED ACCESS] Secret data of ${delegation.delegator}'s "${resourceName}" resource`,
+          accessedBy: decoded.sub,
+          delegatedBy: delegation.delegator,
+          delegationExpiry: new Date(delegation.exp * 1000).toISOString(),
+          delegationIssued: new Date(delegation.iat * 1000).toISOString(),
+          accessMethod: 'delegation',
+          abac: {
+            pass: true,
+            conditions: delegation.abac_conditions,
+            context: {
+              geolocation: requestCtx.geolocation,
+              time: requestCtx.time,
+              client: { ip: requestCtx.client.ip, browser: requestCtx.device.browser, isMobile: requestCtx.device.isMobile },
+              risk: requestCtx.risk,
+            },
+            trace: abacResult.trace,
+            elapsedMicros: abacResult.elapsedMicros,
+            contextId: requestCtx.contextId,
+          },
+          clock: {
+            checkedAt: new Date(logicalClock.now()).toISOString(),
+            toleranceSec: CLOCK_SKEW_TOLERANCE_SECONDS,
+          },
+        });
+      }
+
       return res.json({
         resource: resourceName,
         data: `[DELEGATED ACCESS] Secret data of ${delegation.delegator}'s "${resourceName}" resource`,
@@ -379,6 +450,7 @@ app.get('/api/resource/:resourceName', (req, res) => {
         delegationExpiry: new Date(delegation.exp * 1000).toISOString(),
         delegationIssued: new Date(delegation.iat * 1000).toISOString(),
         accessMethod: 'delegation',
+        abac: { pass: false, note: 'No ABAC conditions attached — identity-only delegation' },
         clock: {
           checkedAt: new Date(logicalClock.now()).toISOString(),
           toleranceSec: CLOCK_SKEW_TOLERANCE_SECONDS,
@@ -427,7 +499,31 @@ app.get('/api/ha/status', (req, res) => {
     },
     stats: store.getStats(),
     bloom: store.bloom.getStats(),
+    abac: abac.getStats(),
+    contextService: contextService.getStats(),
   });
+});
+
+app.get('/api/abac/attributes', (req, res) => {
+  res.json(contextService.getSupportedAttributes());
+});
+
+app.post('/api/abac/validate', (req, res) => {
+  const { conditions } = req.body;
+  if (!conditions || typeof conditions !== 'object' || Array.isArray(conditions)) {
+    return res.status(400).json({ error: 'conditions must be a non-null object' });
+  }
+  res.json(abac.validateCondition(conditions));
+});
+
+app.post('/api/abac/test', async (req, res) => {
+  const { conditions } = req.body;
+  if (!conditions || typeof conditions !== 'object' || Array.isArray(conditions)) {
+    return res.status(400).json({ error: 'conditions must be a non-null object' });
+  }
+  const ctx = await contextService.getRequestContext(req);
+  const result = abac.evaluate(conditions, ctx);
+  res.json({ result, context: ctx });
 });
 
 async function start() {
@@ -435,13 +531,16 @@ async function start() {
   await store.init();
 
   app.listen(PORT, () => {
-    console.log(`\n🔒 Zero-Pass Auth Gateway (HA Mode) running at http://localhost:${PORT}`);
+    console.log(`\n🔒 Zero-Pass Auth Gateway (HA + ABAC Mode) running at http://localhost:${PORT}`);
     console.log(`   JWT Secret: ${JWT_SECRET.substring(0, 8)}...`);
     console.log(`   RP ID: ${RP_ID}`);
     console.log(`   Clock tolerance: ±${CLOCK_SKEW_TOLERANCE_SECONDS}s`);
     console.log(`   Redis: ${store.cache.client ? 'connected' : 'in-memory fallback'}`);
     console.log(`   Bloom filter: expected=${store.bloom._expectedItems}, k=${store.bloom._numHashes}`);
-    console.log(`   Health: GET /api/ha/status\n`);
+    console.log(`   ABAC engine: ready`);
+    console.log(`   Context service: ready (${contextService.simulatedLatencyMs}ms simulated)`);
+    console.log(`   Health: GET /api/ha/status`);
+    console.log(`   ABAC attrs: GET /api/abac/attributes\n`);
   });
 }
 
